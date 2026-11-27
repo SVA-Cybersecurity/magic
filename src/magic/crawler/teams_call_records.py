@@ -82,9 +82,9 @@ class TeamsCallRecordsCrawler(BaseCrawler):
     @require_permissions([(ServicePrincipalType.GRAPH_API, "CallRecords.Read.All")])
     async def crawl_teams_call_records(self, user_principal_name: Optional[str] = None) -> None:
         """Export all calls, optionally restricted to an internal or external participant."""
-        
+
         date_start, date_end = self._read_date_fields()
-        
+
         self.logger.info(
             f"Get Teams call records from {date_start} to {date_end}"
             + (f" for user '{user_principal_name}'" if user_principal_name else "")
@@ -95,13 +95,13 @@ class TeamsCallRecordsCrawler(BaseCrawler):
             return
 
         await self.ensure_graph_client()
-        
+
         call_records = await self._fetch_call_records(date_start, date_end)
-        
+
         with open(output_file_path, 'w', encoding='utf-8') as f:
             for call_record in call_records:
                 call_id = call_record.id
-                
+
                 participants = await self._fetch_participants(call_id)
                 sessions = await self._fetch_sessions(call_id)
                 participant_sources: List[tuple[str, ParticipantBase | Endpoint]] = [
@@ -139,7 +139,7 @@ class TeamsCallRecordsCrawler(BaseCrawler):
                     "additionalData": call_record.additional_data,
                 }
                 write_json_to_file(json_input=output_record, file=f)
-        
+
         self.logger.info(f"Teams call records exported to {output_file_path}")
 
     async def _fetch_call_records(self, date_start: datetime, date_end: datetime) -> List:
@@ -147,32 +147,28 @@ class TeamsCallRecordsCrawler(BaseCrawler):
         try:
             start_iso = date_start.strftime("%Y-%m-%dT%H:%M:%SZ")
             end_iso = date_end.strftime("%Y-%m-%dT%H:%M:%SZ")
-            
+
             filter_query = f"startDateTime ge {start_iso} and startDateTime le {end_iso}"
-            
+
             # Get the request builder and apply filter
             from msgraph_beta.generated.communications.call_records.call_records_request_builder import (
-                CallRecordsRequestBuilder
+                CallRecordsRequestBuilder,
             )
-            
+
             builder = self.graph_client.communications.call_records
-            query_params = CallRecordsRequestBuilder.CallRecordsRequestBuilderGetQueryParameters(
-                filter=filter_query
-            )
+            query_params = CallRecordsRequestBuilder.CallRecordsRequestBuilderGetQueryParameters(filter=filter_query)
             req_config = CallRecordsRequestBuilder.CallRecordsRequestBuilderGetRequestConfiguration(
                 query_parameters=query_params
             )
-            
+
             # Use pagination-aware method, output_file_path=None returns list
             call_records = await self.make_graph_request_with_retry_and_pagination(
-                output_file_path=None,
-                request_func=builder,
-                request_configuration=req_config
+                output_file_path=None, request_func=builder, request_configuration=req_config
             )
-            
+
             self.logger.debug(f"Fetched {len(call_records) if call_records else 0} call records")
             return call_records if call_records else []
-            
+
         except Exception as e:
             self.logger.error(f"Failed to fetch call records: {e}")
             return []
@@ -181,16 +177,13 @@ class TeamsCallRecordsCrawler(BaseCrawler):
         """Fetch participants for a call record using pagination."""
         try:
             builder = self.graph_client.communications.call_records.by_call_record_id(call_id).participants_v2
-            
+
             # Use pagination-aware method, output_file_path=None returns list
-            participants = await self.make_graph_request_with_retry_and_pagination(
-                output_file_path=None,
-                request_func=builder
-            )
-            
+            participants = await self.make_graph_request_with_retry_and_pagination(output_file_path=None, request_func=builder)
+
             self.logger.debug(f"Fetched {len(participants) if participants else 0} participants for call {call_id}")
             return participants if participants else []
-            
+
         except Exception as e:
             self.logger.warning(f"Failed to fetch participants for call {call_id}: {e}")
             return []
@@ -199,7 +192,7 @@ class TeamsCallRecordsCrawler(BaseCrawler):
         """Fetch sessions with segments for a call record using pagination."""
         try:
             builder = self.graph_client.communications.call_records.by_call_record_id(call_id).sessions
-            
+
             query_params = SessionsRequestBuilder.SessionsRequestBuilderGetQueryParameters(expand=["segments"])
             request_configuration = RequestConfiguration(query_parameters=query_params)
 
@@ -208,10 +201,10 @@ class TeamsCallRecordsCrawler(BaseCrawler):
                 request_func=builder,
                 request_configuration=request_configuration,
             )
-            
+
             self.logger.debug(f"Fetched {len(sessions) if sessions else 0} sessions for call {call_id}")
             return sessions if sessions else []
-            
+
         except Exception as e:
             self.logger.warning(f"Failed to fetch sessions for call {call_id}: {e}")
             return []
@@ -223,8 +216,15 @@ class TeamsCallRecordsCrawler(BaseCrawler):
             identities.append(associated_identity)
         identity_set = getattr(participant, "identity", None)
         for identity_type in (
-            "user", "guest", "on_premises", "phone", "application", "application_instance",
-            "device", "encrypted", "azure_communication_services_user",
+            "user",
+            "guest",
+            "on_premises",
+            "phone",
+            "application",
+            "application_instance",
+            "device",
+            "encrypted",
+            "azure_communication_services_user",
         ):
             identity = getattr(identity_set, identity_type, None)
             if identity is not None:

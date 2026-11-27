@@ -85,7 +85,7 @@ def make_message_config(**overrides) -> M365MessageConfig:
 def make_teams_call_records_config(**overrides) -> M365TeamsCallRecordsConfig:
     """Create a valid M365TeamsCallRecordsConfig with optional overrides."""
     from datetime import datetime
-    
+
     defaults = {
         "type": "m365_teams_call_records",
         "user_principal_names": None,

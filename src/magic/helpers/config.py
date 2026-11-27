@@ -16,7 +16,17 @@ import json
 import sys
 from datetime import datetime
 from .logging import Logger
-from pydantic import AliasChoices, BaseModel, EmailStr, UUID4, BeforeValidator, RootModel, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    EmailStr,
+    UUID4,
+    BeforeValidator,
+    RootModel,
+    Field,
+    field_validator,
+    model_validator,
+)
 from typing import List, Optional, Any, Annotated, Union, Literal, Dict
 from pydantic import ValidationError
 from ..enricher.jsonl import Jsonl

@@ -815,15 +815,11 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
         assert [task.name for task in tasks] == (
             [f"crawl_teams_call_records_{user}" for user in expected_users] or ["crawl_teams_call_records"]
         )
-        assert [call.args for call in crawl.await_args_list] == (
-            [(user,) for user in expected_users] or [()]
-        )
+        assert [call.args for call in crawl.await_args_list] == ([(user,) for user in expected_users] or [()])
 
     @pytest.mark.parametrize("selected_user", [None, "ALICE@example.com", "bob@example.com", "guest@external.com"])
     async def test_exports_one_record_per_matching_call(self, tmp_path, selected_user):
-        config = make_teams_call_records_config(
-            date_start=datetime(2026, 8, 1), date_end=datetime(2026, 8, 10)
-        )
+        config = make_teams_call_records_config(date_start=datetime(2026, 8, 1), date_end=datetime(2026, 8, 10))
         crawler = TeamsCallRecordsCrawler(**make_crawler_kwargs(tmp_path, config=config))
         alice = Participant(
             id="participant-alice",
@@ -858,11 +854,15 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
             patch.object(crawler, "ensure_graph_client", new_callable=AsyncMock),
             patch.object(crawler, "_fetch_call_records", new_callable=AsyncMock, return_value=calls),
             patch.object(
-                crawler, "_fetch_participants", new_callable=AsyncMock,
+                crawler,
+                "_fetch_participants",
+                new_callable=AsyncMock,
                 side_effect=lambda call_id: participants_by_call[call_id],
             ),
             patch.object(
-                crawler, "_fetch_sessions", new_callable=AsyncMock,
+                crawler,
+                "_fetch_sessions",
+                new_callable=AsyncMock,
                 side_effect=lambda call_id: [session] if call_id in ("outgoing", "incoming", "meeting") else [],
             ) as fetch_sessions,
         ):
@@ -871,9 +871,9 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
         output_file = next((tmp_path / "output").iterdir())
         records = [json.loads(line) for line in output_file.read_text().splitlines()]
         expected_ids = (
-            ["outgoing", "incoming", "meeting", "unrelated", "empty"] if selected_user is None
-            else ["meeting", "unrelated"] if selected_user == "guest@external.com"
-            else ["outgoing", "incoming", "meeting"]
+            ["outgoing", "incoming", "meeting", "unrelated", "empty"]
+            if selected_user is None
+            else ["meeting", "unrelated"] if selected_user == "guest@external.com" else ["outgoing", "incoming", "meeting"]
         )
         assert [record["callId"] for record in records] == expected_ids
         assert fetch_sessions.await_count == len(calls)
@@ -890,9 +890,7 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
                 assert "callOutcome" not in participant
                 assert "AssociatedIdentity" not in participant
 
-    @pytest.mark.parametrize(
-        "external_source", ["sessions.caller", "sessions.callee", "segments.callee", "organizer_v2"]
-    )
+    @pytest.mark.parametrize("external_source", ["sessions.caller", "sessions.callee", "segments.callee", "organizer_v2"])
     async def test_exports_missing_participant_and_api_evidence(self, tmp_path, external_source):
         crawler = TeamsCallRecordsCrawler(**make_crawler_kwargs(tmp_path, config=make_teams_call_records_config()))
         internal = UserIdentity(id="internal-id", user_principal_name="internal@example.com")
@@ -921,16 +919,19 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
             modalities=[Modality.Audio],
             join_web_url="https://teams.microsoft.com/example",
             last_modified_date_time=datetime(2026, 8, 1, 10, 10),
-            organizer_v2=Organizer(identity=CommunicationsIdentitySet(
-                user=external if external_source == "organizer_v2" else internal
-            )),
+            organizer_v2=Organizer(
+                identity=CommunicationsIdentitySet(user=external if external_source == "organizer_v2" else internal)
+            ),
         )
         with (
             patch.object(crawler, "ensure_graph_client", new_callable=AsyncMock),
             patch.object(crawler, "_fetch_call_records", new_callable=AsyncMock, return_value=[call]),
-            patch.object(crawler, "_fetch_participants", new_callable=AsyncMock, return_value=[
-                Participant(id="internal-id", identity=CommunicationsIdentitySet(user=internal))
-            ]),
+            patch.object(
+                crawler,
+                "_fetch_participants",
+                new_callable=AsyncMock,
+                return_value=[Participant(id="internal-id", identity=CommunicationsIdentitySet(user=internal))],
+            ),
             patch.object(crawler, "_fetch_sessions", new_callable=AsyncMock, return_value=[session]),
         ):
             await crawler.crawl_teams_call_records("EXTERNAL@example.com")
@@ -968,9 +969,11 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
 
     def test_matches_upn_in_sdk_additional_data(self, tmp_path):
         crawler = TeamsCallRecordsCrawler(**make_crawler_kwargs(tmp_path, config=make_teams_call_records_config()))
-        participant = Participant(identity=CommunicationsIdentitySet(
-            user=Identity(id="external", additional_data={"userPrincipalName": "external@example.com"})
-        ))
+        participant = Participant(
+            identity=CommunicationsIdentitySet(
+                user=Identity(id="external", additional_data={"userPrincipalName": "external@example.com"})
+            )
+        )
 
         assert crawler._find_participant_by_upn([participant], "EXTERNAL@example.com") is participant
         assert crawler._find_participant_by_upn([participant], "other@example.com") is None
@@ -987,16 +990,18 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
             name="endpoint-name",
         )
         participants = (
-            [Participant(id="user-id", identity=CommunicationsIdentitySet(user=identity))]
-            if listed_participant else []
+            [Participant(id="user-id", identity=CommunicationsIdentitySet(user=identity))] if listed_participant else []
         )
         with (
             patch.object(crawler, "ensure_graph_client", new_callable=AsyncMock),
             patch.object(crawler, "_fetch_call_records", new_callable=AsyncMock, return_value=[CallRecord(id="call-id")]),
             patch.object(crawler, "_fetch_participants", new_callable=AsyncMock, return_value=participants),
-            patch.object(crawler, "_fetch_sessions", new_callable=AsyncMock, return_value=[
-                Session(caller=endpoint, callee=ParticipantEndpoint(associated_identity=guest))
-            ]),
+            patch.object(
+                crawler,
+                "_fetch_sessions",
+                new_callable=AsyncMock,
+                return_value=[Session(caller=endpoint, callee=ParticipantEndpoint(associated_identity=guest))],
+            ),
         ):
             await crawler.crawl_teams_call_records("user@example.com")
 
@@ -1020,9 +1025,7 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
 
     def test_user_config(self, tmp_path):
         """Internal and external UPNs use the standard configuration field."""
-        config = make_teams_call_records_config(
-            user_principal_names=["user@example.com", "user2@external.com"]
-        )
+        config = make_teams_call_records_config(user_principal_names=["user@example.com", "user2@external.com"])
         assert config.user_principal_names == ["user@example.com", "user2@external.com"]
 
     def test_legacy_user_config(self, tmp_path):
