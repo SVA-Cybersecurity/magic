@@ -1028,10 +1028,6 @@ class TestTeamsCallRecordsCrawler(DateFieldTestMixin):
         config = make_teams_call_records_config(user_principal_names=["user@example.com", "user2@external.com"])
         assert config.user_principal_names == ["user@example.com", "user2@external.com"]
 
-    def test_legacy_user_config(self, tmp_path):
-        config = M365TeamsCallRecordsConfig(external_user_principal_names=["user@example.com"])
-        assert config.user_principal_names == ["user@example.com"]
-
     def test_default_number_interval_days(self, tmp_path):
         """Default number_interval_days should be 7."""
         config = make_teams_call_records_config()

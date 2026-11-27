@@ -211,10 +211,7 @@ class M365MessageConfig(BaseAuditConfig):
 
 class M365TeamsCallRecordsConfig(BaseAuditConfig):
     type: Literal["m365_teams_call_records"] = "m365_teams_call_records"
-    user_principal_names: Optional[List[EmailStr]] = Field(
-        default=None,
-        validation_alias=AliasChoices("user_principal_names", "external_user_principal_names"),
-    )
+    user_principal_names: Optional[List[EmailStr]] = None
     number_interval_days: int = 7
 
 
