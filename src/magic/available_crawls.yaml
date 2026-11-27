@@ -60,7 +60,7 @@
 - type: m365_teams_call_records
   date_start:
   date_end:
-  external_user_principal_names: # datatype: list (leave empty for sweep mode, find all calls with any external participant)
+  user_principal_names: # datatype: list; internal or external users; inherits defaults, otherwise exports all calls
   #number_interval_days: 7
 
 

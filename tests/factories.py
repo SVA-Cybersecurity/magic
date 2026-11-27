@@ -88,7 +88,7 @@ def make_teams_call_records_config(**overrides) -> M365TeamsCallRecordsConfig:
     
     defaults = {
         "type": "m365_teams_call_records",
-        "external_user_principal_names": [],
+        "user_principal_names": None,
     }
     return M365TeamsCallRecordsConfig(**{**defaults, **overrides})
 
