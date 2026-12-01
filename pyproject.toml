@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "magic"
-version = "0.5.1"
+version = "0.5.2"
 description = "Microsoft Azure Graph Informations Crawler"
 authors = [
     {name = "Alexander Goedeke"}

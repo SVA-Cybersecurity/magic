@@ -18,6 +18,7 @@ from magic.helpers.config import (
     M365MessageTracesPWSHConfig,
     M365MessagesConfig,
     M365MessageConfig,
+    M365TeamsCallRecordsConfig,
     M365Config,
     CrawlConfig,
     EnrichConfig,
@@ -533,6 +534,29 @@ class TestParseConfig:
         """A non-existent config file should raise FileNotFoundError."""
         with pytest.raises(FileNotFoundError):
             parse_config("/nonexistent/config.yaml", mock_logger)
+
+    @pytest.mark.parametrize(
+        "module_users,expected_users",
+        [
+            (None, ["default@example.com"]),
+            ([], ["default@example.com"]),
+            (["internal@example.com", "guest@external.com"], ["internal@example.com", "guest@external.com"]),
+        ],
+    )
+    def test_teams_call_records_user_defaults(
+        self, tmp_path, mock_logger, minimal_settings_dict, minimal_enrich_dict, module_users, expected_users
+    ):
+        minimal_settings_dict["defaults"]["user_principal_names"] = ["default@example.com"]
+        data = {
+            "settings": minimal_settings_dict,
+            "crawl": [{"type": "m365_teams_call_records", "user_principal_names": module_users}],
+            "enrich": minimal_enrich_dict,
+        }
+
+        _, crawl_config, _ = parse_config(self._write_yaml(tmp_path, data), mock_logger)
+
+        assert isinstance(crawl_config.root[0], M365TeamsCallRecordsConfig)
+        assert crawl_config.root[0].user_principal_names == expected_users
 
     def test_parse_config_invalid_crawl_type_exits(self, tmp_path, mock_logger, minimal_settings_dict, minimal_enrich_dict):
         """An unknown crawl type in the YAML should cause a SystemExit (parse_config catches ValidationError)."""

@@ -16,7 +16,17 @@ import json
 import sys
 from datetime import datetime
 from .logging import Logger
-from pydantic import BaseModel, EmailStr, UUID4, BeforeValidator, RootModel, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    EmailStr,
+    UUID4,
+    BeforeValidator,
+    RootModel,
+    Field,
+    field_validator,
+    model_validator,
+)
 from typing import List, Optional, Any, Annotated, Union, Literal, Dict
 from pydantic import ValidationError
 from ..enricher.jsonl import Jsonl
@@ -38,6 +48,7 @@ RETENTION_AUDIT = 30
 RETENTION_MESSAGE_TRACES = 90
 RETENTION_UAL = 180
 RETENTION_MESSAGES = 3650  # 10 years
+RETENTION_TEAMS_CALL_RECORDS = 30
 
 
 # -------------------------------------------------- #
@@ -198,6 +209,12 @@ class M365MessageConfig(BaseAuditConfig):
         return values
 
 
+class M365TeamsCallRecordsConfig(BaseAuditConfig):
+    type: Literal["m365_teams_call_records"] = "m365_teams_call_records"
+    user_principal_names: Optional[List[EmailStr]] = None
+    number_interval_days: int = 7
+
+
 class M365Config(BaseModel):
     type: Literal["m365"] = "m365"
     message_rules: bool
@@ -246,6 +263,7 @@ CrawlItem = Annotated[
         M365MailboxPermissionsPWSHConfig,
         M365MessagesConfig,
         M365MessageConfig,
+        M365TeamsCallRecordsConfig,
         M365Config,
     ],
     Field(discriminator='type'),

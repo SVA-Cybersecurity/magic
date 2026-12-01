@@ -146,8 +146,7 @@ settings:
 
 ## 4. Crawl Configuration
 
-To download logs, multiple crawl modules can be configured.
-A module may appear multiple times with different parameters.
+To download logs, multiple crawl modules can be configured. A module may appear multiple times with different parameters.
 
 Example:
 
