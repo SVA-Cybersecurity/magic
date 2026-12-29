@@ -28,6 +28,7 @@ from pydantic import (
     model_validator,
 )
 from typing import List, Optional, Any, Annotated, Union, Literal, Dict
+from uuid import UUID
 from pydantic import ValidationError
 from ..enricher.jsonl import Jsonl
 from enum import Enum
@@ -49,6 +50,9 @@ RETENTION_MESSAGE_TRACES = 90
 RETENTION_UAL = 180
 RETENTION_MESSAGES = 3650  # 10 years
 RETENTION_TEAMS_CALL_RECORDS = 30
+
+# More application ids would exceed the 255 char file name limit of the sign in output files
+MAX_SIGN_IN_APPLICATION_IDS = 3
 
 
 # -------------------------------------------------- #
@@ -118,8 +122,20 @@ class SignInType(str, Enum):
 class M365SigninConfig(BaseAuditConfig):
     type: Literal["m365_signin"] = "m365_signin"
     user_principal_names: Optional[List[Union[EmailStr, UUID4]]] = []
+    application_ids: Annotated[List[UUID], BeforeValidator(none_to_list)] = []
     sign_in_type: SignInType = SignInType.USER
     number_interval_days: int = 7
+
+    @field_validator('application_ids')
+    @classmethod
+    def check_application_ids(cls, v):
+        unique_application_ids = list(dict.fromkeys(v))
+        if len(unique_application_ids) > MAX_SIGN_IN_APPLICATION_IDS:
+            raise ValueError(
+                f"application_ids supports at most {MAX_SIGN_IN_APPLICATION_IDS} application ids, "
+                f"but {len(unique_application_ids)} were given"
+            )
+        return unique_application_ids
 
 
 class M365AuditConfig(BaseAuditConfig):

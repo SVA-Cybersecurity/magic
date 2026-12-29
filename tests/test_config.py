@@ -25,6 +25,7 @@ from magic.helpers.config import (
     Settings,
     Defaults,
     SignInType,
+    MAX_SIGN_IN_APPLICATION_IDS,
     set_defaults,
     parse_config,
 )
@@ -161,6 +162,33 @@ class TestM365SigninConfig:
     def test_odata_filter_property(self):
         """The odata_filter property should return a valid OData fragment."""
         assert "interactiveUser" in SignInType.USER.odata_filter
+
+    def test_application_ids_none_coerced_to_empty_list(self):
+        """An empty application_ids YAML key (None) should become an empty list."""
+        cfg = M365SigninConfig(application_ids=None)
+        assert cfg.application_ids == []
+
+    def test_application_ids_accepts_non_v4_guids(self):
+        """First-party Microsoft app ids are not UUIDv4 and must still be accepted."""
+        cfg = M365SigninConfig(application_ids=["00000003-0000-0000-C000-000000000000"])
+        assert [str(app_id) for app_id in cfg.application_ids] == ["00000003-0000-0000-c000-000000000000"]
+
+    def test_application_ids_invalid_raises(self):
+        """Values that are not GUIDs must be rejected (also prevents OData filter injection)."""
+        with pytest.raises(ValidationError):
+            M365SigninConfig(application_ids=["x' or appId ne '"])
+
+    def test_application_ids_more_than_max_raises(self):
+        """More distinct application ids than allowed must be rejected."""
+        app_ids = [f"00000000-0000-0000-0000-00000000000{i}" for i in range(MAX_SIGN_IN_APPLICATION_IDS + 1)]
+        with pytest.raises(ValidationError, match=f"at most {MAX_SIGN_IN_APPLICATION_IDS} application ids"):
+            M365SigninConfig(application_ids=app_ids)
+
+    def test_application_ids_duplicates_count_once(self):
+        """Duplicate application ids must not count towards the limit."""
+        app_ids = [f"00000000-0000-0000-0000-00000000000{i}" for i in range(MAX_SIGN_IN_APPLICATION_IDS)]
+        cfg = M365SigninConfig(application_ids=app_ids + [app_ids[0]])
+        assert [str(app_id) for app_id in cfg.application_ids] == app_ids
 
 
 class TestM365AuditConfig:
@@ -563,6 +591,21 @@ class TestParseConfig:
         data = {
             "settings": minimal_settings_dict,
             "crawl": [{"type": "totally_invalid"}],
+            "enrich": minimal_enrich_dict,
+        }
+        path = self._write_yaml(tmp_path, data)
+
+        with pytest.raises(SystemExit):
+            parse_config(path, mock_logger)
+
+    def test_parse_config_too_many_sign_in_application_ids_exits(
+        self, tmp_path, mock_logger, minimal_settings_dict, minimal_enrich_dict
+    ):
+        """Too many sign in application ids must stop before any crawl starts."""
+        app_ids = [f"00000000-0000-0000-0000-00000000000{i}" for i in range(MAX_SIGN_IN_APPLICATION_IDS + 1)]
+        data = {
+            "settings": minimal_settings_dict,
+            "crawl": [{"type": "m365_ual"}, {"type": "m365_signin", "application_ids": app_ids}],
             "enrich": minimal_enrich_dict,
         }
         path = self._write_yaml(tmp_path, data)

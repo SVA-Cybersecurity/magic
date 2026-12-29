@@ -416,6 +416,54 @@ class TestSignInCrawler(DateFieldTestMixin):
         assert "{date_end}" in result
 
     # ------------------------------------------ #
+    # _build_custom_filter: application ids      #
+    # ------------------------------------------ #
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("user_principal_name", [None, "user@example.com"], ids=["no_upn", "upn"])
+    async def test_build_filter_application_ids(self, tmp_path, user_principal_name):
+        """Configured application ids should be OR-combined and AND-ed to the rest of the filter."""
+        app_ids = ["de8bc8b5-d9f9-48b1-a8ad-b748da725064", "04b07795-8ddb-461a-bbee-02f9e1bf7b46"]
+        config = make_signin_config(application_ids=app_ids)
+        kwargs = make_crawler_kwargs(tmp_path, config=config)
+        crawler = SignInCrawler(**kwargs)
+
+        with patch.object(crawler, "_get_user_id", new_callable=AsyncMock, return_value=None):
+            result = await crawler._build_custom_filter(user_principal_name)
+
+        assert result.endswith(f" and (appId eq '{app_ids[0]}' or appId eq '{app_ids[1]}')")
+        assert SignInType.USER.odata_filter in result
+        assert ("userPrincipalName eq 'user@example.com'" in result) == bool(user_principal_name)
+
+    @pytest.mark.asyncio
+    async def test_build_filter_without_application_ids_has_no_app_filter(self, tmp_path):
+        """Without application ids the filter must not restrict appId."""
+        config = make_signin_config()
+        kwargs = make_crawler_kwargs(tmp_path, config=config)
+        crawler = SignInCrawler(**kwargs)
+
+        result = await crawler._build_custom_filter(None)
+
+        assert "appId" not in result
+
+    # ------------------------------------------ #
+    # output identifier: application ids         #
+    # ------------------------------------------ #
+
+    @pytest.mark.asyncio
+    async def test_crawl_signin_output_prefix_contains_application_ids(self, tmp_path):
+        """Application ids must be part of the output file prefix so filtered and unfiltered runs don't collide."""
+        app_id = "de8bc8b5-d9f9-48b1-a8ad-b748da725064"
+        config = make_signin_config(application_ids=[app_id])
+        kwargs = make_crawler_kwargs(tmp_path, config=config)
+        crawler = SignInCrawler(**kwargs)
+
+        with patch.object(crawler, "simple_graph_query", new_callable=AsyncMock) as mock_query:
+            await crawler.crawl_signin()
+
+        assert mock_query.call_args[1]["output_filename_prefix"] == f"sign_ins_user_{app_id}"
+
+    # ------------------------------------------ #
     # crawl_signin: end-to-end with mocked API   #
     # ------------------------------------------ #
 
