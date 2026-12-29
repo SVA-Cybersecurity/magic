@@ -26,6 +26,18 @@ class SignInCrawler(BaseCrawler):
         super().__init__(**kwargs, logger=__name__)
 
     async def _build_custom_filter(self, user_principal_name: str | None = None) -> str:
+        custom_filter = await self._build_identity_filter(user_principal_name)
+
+        if self.config.application_ids:
+            application_filter = " or ".join(f"appId eq '{application_id}'" for application_id in self.config.application_ids)
+            custom_filter = f"{custom_filter} and ({application_filter})"
+
+        return custom_filter
+
+    def _build_application_identifier(self) -> str:
+        return self.create_search_identifier(sorted(str(application_id) for application_id in self.config.application_ids))
+
+    async def _build_identity_filter(self, user_principal_name: str | None = None) -> str:
         base_filter = "({filter_timstamp_name} ge {date_start} and {filter_timstamp_name} le {date_end})"
 
         if not user_principal_name:
@@ -78,13 +90,20 @@ class SignInCrawler(BaseCrawler):
         self.logger.info(
             f"Get {self.config.sign_in_type.value} sign in logs from {date_start} to {date_end}"
             + (f" for {user_principal_name}" if user_principal_name else "")
+            + (
+                f" and applications {', '.join(str(application_id) for application_id in self.config.application_ids)}"
+                if self.config.application_ids
+                else ""
+            )
         )
 
         custom_filter = await self._build_custom_filter(user_principal_name)
 
         self.logger.debug(f"crawl_signin with filter {custom_filter}")
 
-        output_filename_prefix = self.create_search_identifier("sign_ins", self.config.sign_in_type.value, user_principal_name)
+        output_filename_prefix = self.create_search_identifier(
+            "sign_ins", self.config.sign_in_type.value, user_principal_name, self._build_application_identifier()
+        )
 
         await self.simple_graph_query(
             filter_timstamp_name="createdDateTime",
